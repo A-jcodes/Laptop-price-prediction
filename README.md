@@ -20,7 +20,7 @@ This project uses **machine learning** to predict laptop prices with accuracy an
 - **File:** `laptop_data.csv`  
 - **Shape:** ~1,300 rows × 12 columns  
 - **Features:** Brand, Type, RAM, Weight, Touchscreen, IPS, Screen Size, Resolution, CPU, HDD, SSD, GPU, OS.  
-- **Target:** Price (in USD).  
+- **Target:** Price in Indian rupees (INR). The listings come from the Indian market, so the app shows prices in ₹.  
 
 ---
 
@@ -59,8 +59,9 @@ Models tested:
 - Gradient Boosting  
 
 **Best Model:**  
-- **Random Forest (v2)** pipeline performed best.  
-- Evaluation: MAE ≈ 0.21, meaning the model predicts prices within ±0.21 of the log price scale.  
+- **Random Forest** pipeline (one hot encoding + Random Forest, trained on log price) performed best.  
+- Test set (196 laptops): R² 0.886 on log price, MAE 0.159 on log price, average miss of about ₹9,000.  
+- `python train.py` reproduces these numbers and writes them to `metrics.json`.  
 
 ---
 
@@ -69,7 +70,7 @@ Interactive app allows users to input specs and predict laptop prices.
 
 **Features:**
 - User selects Brand, Type, RAM, CPU, GPU, Storage, etc.  
-- Predicts price range with ±$1000 margin.
+- Shows a point estimate plus a likely range. The range is the band that held 80 of every 100 laptops in the test set, so it widens with the price instead of being a fixed amount.
 
 Results
 
@@ -77,16 +78,28 @@ Strong relationship between specs and price.
 
 Example: A laptop with 16GB RAM, SSD storage, and IPS panel will predict much higher price compared to base models.
 
-Future Work
+## Run it
 
-Update dataset with recent laptop models.
-
-Add feature importance visualization.
-
-Deploy on Heroku/Render for live access.
-
-Run locally:
 ```bash
+pip install -r requirements.txt
+python train.py        # optional: rebuilds pipe.pkl, trained_data.csv, metrics.json
 streamlit run app.py
+pytest                 # feature engineering and model checks
+```
 
+If `pipe.pkl` is missing or was saved with a different scikit-learn version, the app retrains it on startup.
 
+## Project files
+
+| File | What it does |
+|---|---|
+| `Laptop Price Predictor.ipynb` | EDA, feature engineering and model comparison |
+| `train.py` | The notebook's final pipeline as a script; saves the model and metrics |
+| `app.py` | Streamlit app |
+| `test_model.py` | Tests for parsing, features and the trained model |
+| `pipe.pkl`, `trained_data.csv`, `metrics.json` | Outputs of `train.py` used by the app |
+
+## Future Work
+
+- Update the dataset with recent laptop models and Canadian prices.
+- Add a feature importance chart.

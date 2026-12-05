@@ -1,96 +1,84 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
+import json
 import pickle
+from pathlib import Path
 
-file1 = open('pipe.pkl', 'rb')
-#using this becaue it perfomed better thanks random forest version 2
-rf = pickle.load(file1)
-file1.close()
+import numpy as np
+import pandas as pd
+import streamlit as st
 
-# Apple,Ultrabook,8,Mac,1.37,0,1,226.98300468106115,Intel Core i5,0,128,Intel
+from train import FEATURES, ppi, train
 
-data = pd.read_csv("trained_data.csv")
+HERE = Path(__file__).parent
 
-data['IPS'].unique()
+
+@st.cache_resource
+def load_model():
+    """Load the saved pipeline, or retrain it if it is missing or won't load
+    (for example after a scikit-learn upgrade)."""
+    try:
+        with open(HERE / "pipe.pkl", "rb") as f:
+            pipe = pickle.load(f)
+    except Exception:
+        train(HERE)
+        with open(HERE / "pipe.pkl", "rb") as f:
+            pipe = pickle.load(f)
+    data = pd.read_csv(HERE / "trained_data.csv")
+    report = json.loads((HERE / "metrics.json").read_text())
+    return pipe, data, report
+
+
+pipe, data, report = load_model()
 
 st.title("Laptop Price Predictor")
+st.caption(
+    "Trained on about 1,300 laptops listed in India. Prices are in Indian rupees (INR)."
+)
 
-company = st.selectbox('Brand', data['Company'].unique())
+company = st.selectbox("Brand", sorted(data["Company"].unique()))
+laptop_type = st.selectbox("Type", sorted(data["TypeName"].unique()))
+ram = st.selectbox("RAM (GB)", [2, 4, 6, 8, 12, 16, 24, 32, 64], index=3)
+os_name = st.selectbox("OS", sorted(data["OpSys"].unique()))
+weight = st.number_input("Weight (kg)", min_value=0.5, max_value=5.0, value=2.0, step=0.1)
+touchscreen = st.selectbox("Touchscreen", ["No", "Yes"])
+ips = st.selectbox("IPS display", ["No", "Yes"])
+screen_size = st.number_input(
+    "Screen size (inches)", min_value=10.0, max_value=18.5, value=15.6, step=0.1
+)
+resolution = st.selectbox(
+    "Screen resolution",
+    ["1920x1080", "1366x768", "1600x900", "3840x2160", "3200x1800",
+     "2880x1800", "2560x1600", "2560x1440", "2304x1440"],
+)
+cpu = st.selectbox("CPU", sorted(data["CPU_name"].unique()))
+hdd = st.selectbox("HDD (GB)", [0, 128, 256, 512, 1024, 2048])
+ssd = st.selectbox("SSD (GB)", [0, 8, 128, 256, 512, 1024], index=3)
+gpu = st.selectbox("GPU brand", sorted(data["Gpu brand"].unique()))
 
+if st.button("Predict price"):
+    x_res, y_res = (int(v) for v in resolution.split("x"))
+    query = pd.DataFrame([{
+        "Company": company,
+        "TypeName": laptop_type,
+        "Ram": ram,
+        "OpSys": os_name,
+        "Weight": weight,
+        "TouchScreen": int(touchscreen == "Yes"),
+        "IPS": int(ips == "Yes"),
+        "PPI": ppi(x_res, y_res, screen_size),
+        "CPU_name": cpu,
+        "HDD": hdd,
+        "SSD": ssd,
+        "Gpu brand": gpu,
+    }])[FEATURES]
 
+    price = float(np.exp(pipe.predict(query)[0]))  # model predicts log price
+    low = price * report["band_low_factor"]
+    high = price * report["band_high_factor"]
 
-# type of laptop
-
-type = st.selectbox('Type', data['TypeName'].unique())
-
-# Ram present in laptop
-
-ram = st.selectbox('Ram(in GB)', [2, 4, 6, 8, 12, 16, 24, 32, 64])
-
-# os of laptop
-
-os = st.selectbox('OS', data['OpSys'].unique())
-
-# weight of laptop
-
-weight = st.number_input('Weight of the laptop')
-
-# touchscreen available in laptop or not
-
-touchscreen = st.selectbox('Touchscreen', ['No', 'Yes'])
-
-# IPS
-
-ips = st.selectbox('IPS', ['No', 'Yes'])
-
-# screen size
-
-screen_size = st.number_input('Screen Size')
-
-# resolution of laptop
-
-resolution = st.selectbox('Screen Resolution', [
-                          '1920x1080', '1366x768', '1600x900', '3840x2160', '3200x1800', '2880x1800', '2560x1600', '2560x1440', '2304x1440'])
-
-# cpu
-
-cpu = st.selectbox('CPU', data['CPU_name'].unique())
-
-# hdd
-
-hdd = st.selectbox('HDD(in GB)', [0, 128, 256, 512, 1024, 2048])
-
-# ssd
-
-ssd = st.selectbox('SSD(in GB)', [0, 8, 128, 256, 512, 1024])
-
-gpu = st.selectbox('GPU(in GB)', data['Gpu brand'].unique())
-
-if st.button('Predict Price'):
-
-    ppi = None
-    if touchscreen == 'Yes':
-        touchscreen = 1
-    else:
-        touchscreen = 0
-
-    if ips == 'Yes':
-        ips = 1
-    else:
-        ips = 0
-
-    X_resolution = int(resolution.split('x')[0])
-    Y_resolution = int(resolution.split('x')[1])
-
-    ppi = ((X_resolution**2)+(Y_resolution**2))**0.5/(screen_size)
-
-    query = np.array([company, type, ram, weight,
-                      touchscreen, ips, ppi, cpu, hdd, ssd, gpu, os])
-
-    query = query.reshape(1, 12)
-
-    prediction = int(np.exp(rf.predict(query)[0]))
-
-    st.title("Predicted price for this laptop could be between " +
-             str(prediction-1000)+"$" + " to " + str(prediction+1000)+"$")
+    st.subheader(f"Estimated price: ₹{price:,.0f}")
+    st.write(f"Likely range: ₹{low:,.0f} to ₹{high:,.0f}")
+    st.caption(
+        f"The range is the band that held 80 of every 100 laptops in the "
+        f"{report['test_rows']} laptop test set. Average miss on that test set: "
+        f"₹{report['mae_inr']:,}."
+    )
