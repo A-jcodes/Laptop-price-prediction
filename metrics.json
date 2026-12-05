@@ -1,0 +1,8 @@
+{
+  "r2_log_price": 0.886,
+  "mae_log_price": 0.159,
+  "mae_inr": 9034,
+  "band_low_factor": 0.776,
+  "band_high_factor": 1.285,
+  "test_rows": 196
+}
