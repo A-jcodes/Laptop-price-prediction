@@ -10,6 +10,10 @@ from train import FEATURES, ppi, train
 
 HERE = Path(__file__).parent
 
+# The dataset is priced in Indian rupees. Convert for display.
+# Wise mid market rate, December 2026. Update this one number to refresh it.
+INR_TO_CAD = 0.0153
+
 
 @st.cache_resource
 def load_model():
@@ -31,7 +35,9 @@ pipe, data, report = load_model()
 
 st.title("Laptop Price Predictor")
 st.caption(
-    "Trained on about 1,300 laptops listed in India. Prices are in Indian rupees (INR)."
+    "Trained on about 1,300 laptops listed in India. Prices are shown in Canadian "
+    f"dollars, converted at 1 INR = {INR_TO_CAD} CAD. They are Indian market prices "
+    "converted, not Canadian store prices."
 )
 
 company = st.selectbox("Brand", sorted(data["Company"].unique()))
@@ -75,10 +81,10 @@ if st.button("Predict price"):
     low = price * report["band_low_factor"]
     high = price * report["band_high_factor"]
 
-    st.subheader(f"Estimated price: ₹{price:,.0f}")
-    st.write(f"Likely range: ₹{low:,.0f} to ₹{high:,.0f}")
+    st.subheader(f"Estimated price: CA${price * INR_TO_CAD:,.0f}")
+    st.write(f"Likely range: CA${low * INR_TO_CAD:,.0f} to CA${high * INR_TO_CAD:,.0f}")
     st.caption(
         f"The range is the band that held 80 of every 100 laptops in the "
         f"{report['test_rows']} laptop test set. Average miss on that test set: "
-        f"₹{report['mae_inr']:,}."
+        f"CA${report['mae_inr'] * INR_TO_CAD:,.0f}."
     )

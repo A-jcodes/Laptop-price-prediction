@@ -20,7 +20,7 @@ This project uses **machine learning** to predict laptop prices with accuracy an
 - **File:** `laptop_data.csv`  
 - **Shape:** ~1,300 rows × 12 columns  
 - **Features:** Brand, Type, RAM, Weight, Touchscreen, IPS, Screen Size, Resolution, CPU, HDD, SSD, GPU, OS.  
-- **Target:** Price in Indian rupees (INR). The listings come from the Indian market, so the app shows prices in ₹.  
+- **Target:** Price in Indian rupees (INR). The listings come from the Indian market, The app converts them to Canadian dollars for display (rate set in `app.py`).  
 
 ---
 
@@ -60,7 +60,7 @@ Models tested:
 
 **Best Model:**  
 - **Random Forest** pipeline (one hot encoding + Random Forest, trained on log price) performed best.  
-- Test set (196 laptops): R² 0.886 on log price, MAE 0.159 on log price, average miss of about ₹9,000.  
+- Test set (196 laptops): R² 0.886 on log price, MAE 0.159 on log price, average miss of about ₹9,000 (roughly CA$140).  
 - `python train.py` reproduces these numbers and writes them to `metrics.json`.  
 
 ---
